@@ -2,10 +2,65 @@
 window.__prompts=[];
 window.__mockdb=function(){ try{ return JSON.parse(localStorage.getItem("__mockdb")||"{}"); }catch(e){ return {}; } };
 function __dbSave(o){ localStorage.setItem("__mockdb",JSON.stringify(o)); }
-function __coll(path){
-  function docs(){ var all=window.__mockdb(), out=[]; for(var k in all) if(k.indexOf(path+"/")===0 && k.slice(path.length+1).indexOf("/")<0) out.push({id:k.slice(path.length+1),body:all[k]}); return out; }
-  var q={orderBy:function(){return q;},limit:function(){return q;},
-    get:function(){ if(localStorage.getItem("__mockReadFail")) return Promise.reject({code:"unavailable"}); return Promise.resolve({docs:docs().map(function(d){ var fb=Object.freeze(d.body); return {id:d.id,exists:true,data:function(){return fb;}}; })}); },
+/* v44: like the platform's update(), nested objects merge and anything else (arrays included) replaces the field.
+   Before v44 the stand-in merged only the top level, so a bug that loses a day's practice history would have passed. */
+function __merge(base,patch){
+  var out=(base&&typeof base==="object"&&!Array.isArray(base))?JSON.parse(JSON.stringify(base)):{};
+  for(var k in patch){
+    var v=patch[k]; if(v===undefined) continue;
+    if(v&&typeof v==="object"&&!Array.isArray(v)&&out[k]&&typeof out[k]==="object"&&!Array.isArray(out[k])) out[k]=__merge(out[k],v);
+    else out[k]=JSON.parse(JSON.stringify(v));
+  }
+  return out;
+}
+/* like the platform: a document holds at most 256 KiB */
+function __tooBig(b){ return new Blob([JSON.stringify(b)]).size>262144; }
+/* __mockDelay (ms): every document read and write waits that long first, like a slow network (to test two devices at once) */
+/* v44: like the platform's server, each write and each acquire happens whole, even with two pages open at once (two devices):
+   a lock across pages (Web Locks) around each read-change-write of the stand-in database in localStorage. */
+function __atomic(f){ return (navigator.locks&&navigator.locks.request) ? navigator.locks.request("__mockdb",function(){ return f(); }) : Promise.resolve().then(f); }
+function __later(f){ var ms=Number(localStorage.getItem("__mockDelay"))||0; return ms ? new Promise(function(r){ setTimeout(r,ms); }).then(f) : f(); }
+/* like the platform's acquire(): a short lease, one holder at a time. Busy is a normal answer, not an error. Leases lapse by themselves. */
+function __acquire(key,o){ return __atomic(function(){ return __acquire1(key,o); }); }
+function __acquire1(key,o){
+  o=o||{}; var L; try{ L=JSON.parse(localStorage.getItem("__mockLeases")||"{}"); }catch(e){ L={}; }
+  var now=Date.now(), ttl=Math.min(600000,Math.max(1000,Number(o.ttlMs)||30000)), cur=L[key];
+  if(cur && cur.until>now && cur.holder!==String(o.holder)) return Promise.resolve({acquired:false,expiresAt:new Date(cur.until).toISOString()});
+  L[key]={holder:String(o.holder),until:now+ttl}; localStorage.setItem("__mockLeases",JSON.stringify(L));
+  if(o.data){ var all=window.__mockdb(); all[key]=__merge(all[key]||{},o.data); __dbSave(all); }
+  return Promise.resolve({acquired:true,version:1,expiresAt:new Date(now+ttl).toISOString(),holder:String(o.holder)});
+}
+function __cmp(a,b){ return a<b?-1:a>b?1:0; }
+function __test(v,op,x){
+  if(op==="==") return v===x;
+  if(op==="in") return Array.isArray(x)&&x.indexOf(v)>=0;
+  if(op==="array-contains") return Array.isArray(v)&&v.indexOf(x)>=0;
+  if(v===undefined) return false;
+  if(op==="!=") return v!==x;
+  if(op==="not-in") return Array.isArray(x)&&x.indexOf(v)<0;
+  if(op==="<") return v<x; if(op==="<=") return v<=x; if(op===">") return v>x; if(op===">=") return v>=x;
+  throw new TypeError("unknown operator "+op);
+}
+function __coll(path,o){
+  o=o||{};
+  /* v44: like the platform, filters first, then one order (documents missing the field sort last; no order means by id), then the limit */
+  function docs(){
+    var all=window.__mockdb(), out=[]; for(var k in all) if(k.indexOf(path+"/")===0 && k.slice(path.length+1).indexOf("/")<0) out.push({id:k.slice(path.length+1),body:all[k]});
+    (o.where||[]).forEach(function(w){ out=out.filter(function(d){ return __test(d.body[w.f],w.op,w.v); }); });
+    if(o.order){ var f=o.order.f, dir=o.order.d==="desc"?-1:1;
+      out.sort(function(a,b){ var x=a.body[f], y=b.body[f]; if(x===undefined||y===undefined) return x===y?__cmp(a.id,b.id):(x===undefined?1:-1); return (__cmp(x,y)*dir)||__cmp(a.id,b.id); }); }
+    else out.sort(function(a,b){ return __cmp(a.id,b.id); });
+    return o.limit ? out.slice(0,o.limit) : out;
+  }
+  function more(x){ var n={}; for(var k in o) n[k]=o[k]; for(var k2 in x) n[k2]=x[k2]; return __coll(path,n); }
+  var q={where:function(f,op,v){ return more({where:(o.where||[]).concat([{f:f,op:op,v:v}])}); },
+    orderBy:function(f,d){ return more({order:{f:f,d:d||"asc"}}); },
+    limit:function(n){ return more({limit:n}); },
+    get:function(){ window.__reads=(window.__reads||[]).concat([path+"/*"]);   /* v49: which reads a page makes (a whole collection listed: path/*) */
+      if(localStorage.getItem("__mockReadFail")) return Promise.reject({code:"unavailable"});
+      if(o.limit!==undefined && !(o.limit>=1&&o.limit<=1000)) return Promise.reject({code:"invalid_argument",message:"limit must be 1-1000"});
+      var d=docs().map(function(d){ var fb=Object.freeze(d.body); return {id:d.id,exists:true,data:function(){return fb;}}; });
+      return Promise.resolve({docs:d,size:d.length,empty:!d.length,docChanges:function(){ return []; }}); },
     onSnapshot:function(next){
       var prev=null;
       function tick(){
@@ -24,11 +79,14 @@ function __coll(path){
       setTimeout(tick,0); var h=setInterval(tick,250);
       return function(){ clearInterval(h); };
     },
-    doc:function(id){ var key=path+"/"+id; return {
-      set:function(b){ var all=window.__mockdb(); all[key]=JSON.parse(JSON.stringify(b)); __dbSave(all); return Promise.resolve(); },
-      update:function(p){ var all=window.__mockdb(); if(!all[key]) return Promise.reject({code:"not_found"}); for(var k in p) all[key][k]=p[k]; __dbSave(all); return Promise.resolve(); },
-      delete:function(){ var all=window.__mockdb(); delete all[key]; __dbSave(all); return Promise.resolve(); },
-      get:function(){ var all=window.__mockdb(); var b=all[key]; if(b) Object.freeze(b); return Promise.resolve({exists:!!b,data:function(){return b;}}); } }; } };
+    doc:function(id){ var key=path+"/"+id; return {id:id, path:key,
+      set:function(b){ return __later(function(){ return __atomic(function(){ if(__tooBig(b)) return Promise.reject({code:"invalid_argument",message:"a document holds at most 256 KiB"}); var all=window.__mockdb(); all[key]=JSON.parse(JSON.stringify(b)); __dbSave(all); return Promise.resolve(); }); }); },
+      /* v44: refuses a missing document with invalid_argument (was "not_found"), and merges nested objects, like the platform */
+      update:function(p){ return __later(function(){ return __atomic(function(){ var all=window.__mockdb(); if(!all[key]) return Promise.reject({code:"invalid_argument",message:"update needs an existing document"});
+        var nb=__merge(all[key],p); if(__tooBig(nb)) return Promise.reject({code:"invalid_argument",message:"a document holds at most 256 KiB"}); all[key]=nb; __dbSave(all); return Promise.resolve(); }); }); },
+      delete:function(){ return __later(function(){ return __atomic(function(){ var all=window.__mockdb(); delete all[key]; __dbSave(all); return Promise.resolve(); }); }); },
+      get:function(){ window.__reads=(window.__reads||[]).concat([key]); return __later(function(){ var all=window.__mockdb(); var b=all[key]; if(b) Object.freeze(b); return Promise.resolve({id:id,exists:!!b,data:function(){return b;}}); }); },
+      acquire:function(opt){ return __acquire(key,opt); } }; } };
   return q;
 }
 window.claude={use:function(name){
@@ -43,7 +101,45 @@ window.claude={use:function(name){
     return Promise.resolve({status:"saved"});
   }});
   if(name!=="sample") return Promise.resolve(null);
-  var f=function(input){ return Promise.resolve({text:"Sure.",truncated:false,modelTierApplied:"quick"}); };
+  var f=function(input,opts){
+    var s=typeof input==="string"?input:JSON.stringify(input);
+    /* v46 (M5): the mistake check. Like the real platform, a named model answers and says so in modelApplied;
+       v47: like the real Claude, an answer can carry a "native" tag even when the request didn't ask for one;
+       __mcNoModel = that model can't answer, so the tier answers instead (no modelApplied); __mcFail = the call fails.
+       v49: __mcLabel = the label of the first mistake (tense when not set), so a test can make the marking drift. */
+    if(s.indexOf("You check an English learner's own words for research")>=0){
+      window.__mcCalls=(window.__mcCalls||[]).concat([{prompt:s,opts:JSON.parse(JSON.stringify(opts||{}))}]);
+      if(localStorage.getItem("__mcFail")) return Promise.reject({code:"rate_limited",message:"slow down"});
+      /* v50: __mcDelay = how long the check takes (ms), like a real call, so a test can act while one is running */
+      var mcd=Number(localStorage.getItem("__mcDelay"))||0;
+      var words=(s.split('"""')[1]||"").split("\n").map(function(l){ return l.replace(/^\[(LEARNER|REPLY) \d+\] /,""); }).join(" ");
+      var w=words.split(/\s+/).filter(Boolean), first=w.slice(0,3).join(" "), last=w.slice(-2).join(" ");
+      var out={mistakes:[
+        {original:first,fixed:first+" (fixed)",label:localStorage.getItem("__mcLabel")||"tense",real:true,native:"none",zh:"yes",zhWhy:"中文不标时态",why:"Past time needs the past tense."},
+        {original:last,fixed:"really "+last,label:"word_choice",real:false,native:"phrasal_verb",zh:"no",zhWhy:"",why:"Sounds more natural."},
+        {original:w[0]||"x",fixed:w[0]||"x",label:"articles",real:true,native:"hedging",zh:"no",zhWhy:"",why:"No change at all."},
+        {original:"words that are not there",fixed:"other words",label:"pronouns",real:true,native:"collocation",zh:"maybe",zhWhy:"",why:"Made up."}]};
+      /* v53 (M7): __mcExtra = a JSON list of more mistakes, added to the end, so a test can mark a word mistake again */
+      try{ var mx=JSON.parse(localStorage.getItem("__mcExtra")||"[]"); if(Array.isArray(mx)) out.mistakes=out.mistakes.concat(mx); }catch(_){}
+      var r={text:"```json\n"+JSON.stringify(out)+"\n```",truncated:false,modelTierApplied:"default"};
+      if(opts&&opts.model&&!localStorage.getItem("__mcNoModel")) r.modelApplied=opts.model;
+      return mcd ? new Promise(function(res){ setTimeout(function(){ res(r); },mcd); }) : Promise.resolve(r);
+    }
+    /* v53 (M7): the rule pick. Like the real Claude: one pick per mistake, from that mistake's own list, and the named
+       model says so. __rulePick = {"<the learner's words>": "<rule id>"} for chosen answers (otherwise that list's first
+       rule); __ruleFail = the call fails. */
+    if(s.indexOf("You sort an English learner's mistakes by the grammar rule")>=0){
+      window.__ruleCalls=(window.__ruleCalls||[]).concat([{prompt:s,opts:JSON.parse(JSON.stringify(opts||{}))}]);
+      if(localStorage.getItem("__ruleFail")) return Promise.reject({code:"rate_limited",message:"slow down"});
+      var want={}; try{ want=JSON.parse(localStorage.getItem("__rulePick")||"{}"); }catch(_){}
+      var lists={}, cur=null, parts=s.split("MISTAKES:");
+      parts[0].split("\n").forEach(function(l){ var h=l.match(/^([a-z_]+):$/); if(h){ cur=h[1]; lists[cur]=[]; return; } var r=l.match(/^  ([a-z_]+): /); if(r&&cur) lists[cur].push(r[1]); });
+      var picks=[]; (parts[1]||"").split("\n").forEach(function(l){ var m=l.match(/^(\d+)\. \[([a-z_]+)\] "(.*?)" -> /); if(m) picks.push({n:Number(m[1]), rule: want[m[3]]!=null ? want[m[3]] : (lists[m[2]]||["other"])[0]}); });
+      var rr={text:JSON.stringify({picks:picks}),truncated:false,modelTierApplied:"default"}; if(opts&&opts.model) rr.modelApplied=opts.model;
+      return Promise.resolve(rr);
+    }
+    return Promise.resolve({text:"Sure.",truncated:false,modelTierApplied:"quick"});
+  };
   f.json=function(input){
     var s=typeof input==="string"?input:JSON.stringify(input);
     window.__prompts.push(s);
@@ -139,6 +235,21 @@ window.claude={use:function(name){
         return out;
       })});
     }
+    /* v53 (M7): your pattern in Spot it. Like the real Claude: a situation for what it is sent, naming no rule; the check
+       reads the reply: "dodge" = wrote around it, "same" = the same mistake (the list's first rule), otherwise right;
+       "also" adds one other mistake. __patFail = the situation request fails. */
+    if(s.indexOf("SPOT IT — PATTERN CHECK.")>=0){
+      var pr=((s.match(/REPLY: """([\s\S]*?)"""/)||[])[1]||"");
+      var pc={result:/dodge/i.test(pr)?"dodged":/same/i.test(pr)?"same":"right", spot:"", fixed:"", rule:"", others:[], feedback:"Clear and correct.", modelReply:"We sent the report to the client yesterday."};
+      if(pc.result==="same"){ pc.spot="sent report"; pc.fixed="sent the report"; pc.rule=(s.match(/one of: ([a-z_]+)/)||[])[1]||""; pc.feedback="Check this spot."; }
+      if(pc.result==="dodged") pc.spot=pr.slice(0,24);
+      if(/also/i.test(pr)) pc.others=[{original:"also",fixed:"as well"}];
+      return Promise.resolve(pc);
+    }
+    if(s.indexOf("SPOT IT — PATTERN.")>=0){
+      if(localStorage.getItem("__patFail")) return Promise.reject({code:"error",message:"broken"});
+      return Promise.resolve({draft:"A first draft.",nativeLine:"I sent the report yesterday.",needsIt:true,situation:"Your manager stops by your desk and asks what happened with the quarterly report for the client. Tell them.",replyType:"say",summary:"manager asks about the client report"});
+    }
     if(s.indexOf("SPOT IT — CHECK")>=0){
       var tgt=((s.match(/TARGET EXPRESSION: ([^\n]*)/)||[])[1]||"").split(" — ")[0].toLowerCase();
       var rep=((s.match(/REPLY: """([\s\S]*?)"""/)||[])[1]||"").toLowerCase();
@@ -174,6 +285,10 @@ window.claude={use:function(name){
       var sameAs=-1;
       var isForm=/^bolt-on$/i.test(ex.trim());
       if(saved && (/onto/.test(low)||isForm)){ var mm=saved.match(/(\d+)\. [^\n]*existing system/); if(mm) sameAs=Number(mm[1]); }
+      /* v53 (M7): a word mistake you pin ("the fix was …"): an entry saved with exactly that expression has the same meaning */
+      if(saved && sameAs<0 && s.indexOf("the fix was")>=0){ var sl=saved.split("\n"); for(var si=0;si<sl.length;si++){ var m3=sl[si].match(/^(\d+)\. (.*?) — /); if(m3 && m3[2].toLowerCase()===ex.trim().toLowerCase()){ sameAs=Number(m3[1]); break; } }
+        /* v54: or a saved single word that the pinned phrase uses as it is ("applaud" in "I totally applaud you") */
+        if(sameAs<0){ for(var sj=0;sj<sl.length;sj++){ var m4=sl[sj].match(/^(\d+)\. ([A-Za-z]+) — /); if(m4 && new RegExp("(^|[^a-z])"+m4[2].toLowerCase()+"([^a-z]|$)").test(ex.toLowerCase())){ sameAs=Number(m4[1]); break; } } } }
       var r={term:term,kind:"word",usage:"Neutral.",theme:"At Work",check:"",pattern:"",sameAs:sameAs,addForm:(sameAs>=0&&isForm)?"bolt-on (adj.)":"",
         situation:/Suits/.test(s)?"Suits S2E3 — Harvey, when a client's file goes missing.":""};
       /* v33: the register only when the request asks for it */
@@ -220,7 +335,9 @@ window.claude={use:function(name){
         {purpose:"asking about cost",items:[{term:"ballpark figure",kind:"idiom",meaning:"a rough price",usage:"Neutral.",example:"Can you give me a ballpark figure?"}]}]});
     }
     var re=s.indexOf("PRACTICE NUMBER")>=0, tw=s.indexOf("TARGET EXPRESSIONS")>=0, cvq=s.indexOf('"convo"')>=0;
-    return Promise.resolve({
+    /* v44: like the real Claude, a reply can leave out a field it gave last time (__dropField names it) */
+    var drop=localStorage.getItem("__dropField"), fbk=function(o){ if(drop){ delete o[drop]; if(o.convo&&drop==="convo.cameAcross") delete o.convo.cameAcross; } return Promise.resolve(o); };
+    return fbk({
       convo: cvq ? {summary:"You asked the plumber about the leak. He offered to replace a part.",goal:{reached:"partly",note:"You learned the cause, but never asked about the cost."},
         cameAcross:"Polite but a little abrupt: 'Fix it now.'",skills:["Ask one follow-up question, e.g. 'How long will that take?'","React before you answer: 'Oh, really?'"]} : undefined,
       strengths:["Clear order of events."],

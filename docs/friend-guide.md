@@ -70,12 +70,14 @@ These are rough estimates, not measurements:
 
 - With a "cheaper, good for practice" model, one story check costs about **1 US cent**. A practice session is maybe 5 to 15 cents.
 - The "better, costs more" models cost several times more.
+- After each practice, SS sends **one more request in the background**: the mistake check, which feeds the **Patterns** tab. So each practice costs a little more than the story check alone. There is no button to turn it off in the page.
 - DeepSeek is usually cheaper than OpenAI.
 
 Each service shows your real spending on its own website.
 
 ## Good to know
 
+- **Your practice history and Patterns.** SS keeps every practice (your words and the AI's reply) in a practice history in this browser. The mistake check lists the mistakes in your own words, and the **Patterns** tab shows which kinds come up most, so you can practise them in Spot it. Back up includes the history. These checks are made by an AI, so treat them as a guide, not a grade.
 - **Answers may differ from the claude.ai version.** Different models give different feedback. If the corrections feel weak, try a "better" model: open **Help and known limits** and press **Change**.
 - **Shared computer?** Anyone who uses this browser could use your key. When you finish, open **Help and known limits** and press **Forget my key**. Your cards and words stay.
 - **Nothing syncs between devices.** Use Back up and Restore to move your data.

@@ -3,7 +3,11 @@ import os, re, sys
 # A wrong line of code fails a test; before this, a wrong line in a doc failed nothing.
 # usage (run-all.sh does this at the end): python3 check_docs.py <repo folder> <files run> <total pass>
 # Prints "DOCS OK" or "DOCS FAIL" lines. They start with DOCS, so they don't count in TOTAL PASS.
-root, files, total = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+# Docs-only changes (27 Oct): python3 check_docs.py <repo folder> docs-only
+#   checks the versions and that CLAUDE.md has an expected result, without a test run.
+root = sys.argv[1]
+docs_only = len(sys.argv) > 2 and sys.argv[2] == 'docs-only'
+files, total = (None, None) if docs_only else (int(sys.argv[2]), int(sys.argv[3]))
 
 def read(name):
     p = os.path.join(root, name)
@@ -17,7 +21,9 @@ says = {}
 for name, pattern in [('CLAUDE.md', r'current version: v(\d+)'),
                       ('CLAUDE.md', r'Expected result at v(\d+)'),
                       ('docs/now.md', r'当前版本 \*\*v(\d+)\*\*'),
-                      ('docs/now.md', r'已发布到 \*\*v(\d+)\*\*')]:
+                      ('docs/now.md', r'已发布到 \*\*v(\d+)\*\*'),
+                      # v44: the app names its own version too, and writes it into every practice in the history.
+                      ('app/scene-and-say.html', r'var SS_VERSION="v(\d+)"')]:
     text = read(name)
     if text:
         for v in re.findall(pattern, text):
@@ -37,11 +43,25 @@ claude = read('CLAUDE.md') or ''
 m = re.search(r'(\d+) files, TOTAL PASS: (\d+)', claude)
 if not m:
     bad.append('CLAUDE.md has no expected test result ("N files, TOTAL PASS: N")')
-elif (int(m.group(1)), int(m.group(2))) != (files, total):
+elif not docs_only and (int(m.group(1)), int(m.group(2))) != (files, total):
     bad.append('CLAUDE.md expects %s files and %s checks, but this run had %d files and %d checks'
                % (m.group(1), m.group(2), files, total))
+
+# 3. Docs-only: the expected result can only change with a full test run, so it must still match main's.
+if docs_only and m:
+    import subprocess
+    try:
+        main_md = subprocess.run(['git', '-C', root, 'show', 'origin/main:CLAUDE.md'],
+                                 capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        main_md = ''
+    mm = re.search(r'(\d+) files, TOTAL PASS: (\d+)', main_md)
+    if mm and mm.groups() != m.groups():
+        bad.append('a docs-only change can\'t change the expected test result (main has %s files, %s checks); '
+                   'run the full suite (./run-all.sh) instead' % mm.groups())
 
 for b in bad:
     print('DOCS FAIL: ' + b)
 if not bad:
-    print('DOCS OK: the current version and the expected test result agree everywhere')
+    print('DOCS OK: the current version agrees everywhere (docs-only check: no test run)' if docs_only
+          else 'DOCS OK: the current version and the expected test result agree everywhere')

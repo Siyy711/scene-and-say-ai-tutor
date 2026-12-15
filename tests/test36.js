@@ -226,7 +226,7 @@ const NIGHT={sky:"#2b2873",paper:"#17153f",grass:"#3c9a4c",wood:"#966236",sign:"
       if(cs.length<2||!sides||cs.some(c=>c.w!==48)) out.push(v+": "+cs.length);
     }
     ok("Words, Cards, Compare and the practice screens have clouds, with one in the open sky on each side"+(out.length?" ("+out.join(" | ")+")":""), out.length===0);
-    ok("every page with a sky has exactly one sun-or-moon button", await p.$$eval('main > section',ss=>ss.filter(s=>s.querySelector('.sky')).every(s=>s.querySelectorAll('.skylight').length===1) && ss.filter(s=>s.querySelector('.sky')).length===9));
+    ok("every page with a sky has exactly one sun-or-moon button", await p.$$eval('main > section',ss=>ss.filter(s=>s.querySelector('.sky')).every(s=>s.querySelectorAll('.skylight').length===1) && ss.filter(s=>s.querySelector('.sky')).length===10));   /* v49: + Patterns */
     await open(390,844,'light');
     await go('words');
     ok("on a phone, the clouds stay hidden", (await p.$$eval('.cloud',cs=>cs.filter(c=>getComputedStyle(c).display!=="none").length))===0);
@@ -261,7 +261,7 @@ const NIGHT={sky:"#2b2873",paper:"#17153f",grass:"#3c9a4c",wood:"#966236",sign:"
 
   await section("Friends' own-key page gets the night town too", async()=>{
     await open(1280,800,'dark',null,'preview-own.html');
-    ok("the same file without Claude: a dark device opens it at night, with the moon", await sky()==="night" && (await p.$$eval('.skylight',bs=>bs.length))===9);
+    ok("the same file without Claude: a dark device opens it at night, with the moon", await sky()==="night" && (await p.$$eval('.skylight',bs=>bs.length))===10);   /* v49: + Patterns */
   });
 
   ok("no page errors ("+errs.join(" | ").slice(0,160)+")", errs.length===0);

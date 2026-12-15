@@ -8,6 +8,8 @@ python3 build_own.py ../app/scene-and-say.html preview-own.html || exit 1
 # In the public repo, index.html (the page GitHub Pages serves) is rebuilt the same way, so it never falls behind the app.
 [ -f ../index.html ] && { python3 build_own.py ../app/scene-and-say.html ../index.html || exit 1; }
 [ -f test-shot.png ] || node make-test-shot.js
+# The page's Google Fonts come from a copy on this computer (pw-fonts.js), so a slow network can't fail a check (26 Oct).
+export PW_REAL="${PW:-playwright}"; export PW="$PWD/pw-fonts.js"
 tot=0; n=0
 for t in $(ls test*.js | sort -V); do
   n=$((n+1))

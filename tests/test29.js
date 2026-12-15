@@ -107,10 +107,11 @@ const NEWONLY={}; NEWONLY[P+"terms/a"]=W("touch base","At Work"); NEWONLY[P+"set
   await section("Phone: still fits", async()=>{
     const p=await open(390,844);
     const tops=await p.$$eval('.navbtn',ns=>ns.map(n=>Math.round(n.getBoundingClientRect().top)));
-    ok("the four tabs (with their numbers) share one row", tops.length===4 && tops.every(t=>Math.abs(t-tops[0])<=2));
+    /* v49: five tabs (Patterns joined); a stricter count than the four before */
+    ok("the five tabs (with their numbers) share one row", tops.length===5 && tops.every(t=>Math.abs(t-tops[0])<=2));
     ok("…and fit inside the screen", await p.$$eval('.top-in > *',ns=>ns.every(n=>{ const r=n.getBoundingClientRect(); return r.left>=0 && r.right<=window.innerWidth+0.5; })));
     /* protects behaviour that must not change: no page scrolls sideways */
-    for(const tab of ['practice','words','cards','compare']){
+    for(const tab of ['practice','words','cards','compare','patterns']){
       await p.click('#nav-'+tab); await p.waitForTimeout(250);
       ok(tab+": no sideways scroll", !(await p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)));
     }

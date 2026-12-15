@@ -100,6 +100,10 @@ SEED[P+"meta/notpairs"]={keys:["bolt + fasten"]};
 
   await section("Files that aren't a backup", async()=>{
     const p=await fresh({});
+    /* v44: the page writes one note of its own when it opens (meta/history: the one-time copy ran and found nothing).
+       Wait for it, and remember the database as it is before any file is tried. */
+    for(let i=0;i<30 && !(await idbKeys(p))[P+"meta/history"];i++) await p.waitForTimeout(100);
+    const before=await idbKeys(p);
     const bad=path.join(tmp,'notes.json'); fs.writeFileSync(bad,JSON.stringify({hello:"world"}));
     await p.setInputFiles('#data-file',bad); await p.waitForTimeout(300);
     ok("a random JSON file: 'doesn't look like a Scene & Say backup'", /doesn't look like a Scene & Say backup/.test(await p.textContent('#data-msg')));
@@ -109,7 +113,13 @@ SEED[P+"meta/notpairs"]={keys:["bolt + fasten"]};
     const newer=path.join(tmp,'newer.json'); fs.writeFileSync(newer,JSON.stringify(Object.assign({},backup,{version:2})));
     await p.setInputFiles('#data-file',newer); await p.waitForTimeout(300);
     ok("a backup from a newer SS: update this page first", /newer Scene & Say/.test(await p.textContent('#data-msg')));
-    ok("…and nothing was added", Object.keys(await idbKeys(p)).length===0);
+    /* v44 changed this check on purpose. Before, the database had to be empty. Now the page's own note is allowed,
+       and only that: one document, meta/history, saying the copy is done with 0 practices; and the three files
+       changed nothing at all. */
+    const after=await idbKeys(p), note=after[P+"meta/history"];
+    ok("…and nothing was added (only the page's own note is there: the one-time copy found 0 practices)",
+       JSON.stringify(Object.keys(after))===JSON.stringify([P+"meta/history"]) && !!note && !!note.copied && note.copied.done===true && note.copied.n===0 &&
+       JSON.stringify(after)===JSON.stringify(before));
     await p.context().close();
   });
 

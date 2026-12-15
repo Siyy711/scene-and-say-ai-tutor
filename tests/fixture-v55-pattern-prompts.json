@@ -1,0 +1,88 @@
+{
+ "about": "v56 (checker trial): the two \"Your pattern\" requests as v55 sent them, for three fixed inputs. test53.js checks the PATASK block still gives exactly this text.",
+ "cases": [
+  {
+   "it": {
+    "pat": {
+     "label": "sentence_structure",
+     "rule": "comma_join",
+     "old": {
+      "original": "him, he shouted",
+      "fixed": "him; he shouts"
+     }
+    },
+    "oldSentence": "The man upstairs is only one notch from him, he shouted at kids in the corridor.",
+    "setting": "a one-to-one with your manager",
+    "sit": "A teammate often has loud video calls near your desk. Write a short message to your manager.",
+    "stage": "hint",
+    "replyType": "message"
+   },
+   "who": {
+    "code": "B2",
+    "occupation": "data analyst",
+    "place": "Lisbon",
+    "life": "I work on factory reports.",
+    "prev": [
+     "noisy calls near your desk",
+     "client asks about the delay"
+    ]
+   },
+   "reply": "One teammate makes loud calls. I missed some information.",
+   "situation": "You write one short practice situation for an English learner. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN. The learner keeps making one kind of grammar mistake. Write ONE new situation where a good reply cannot avoid that structure, so they have to get it right on their own.\nLearner: CEFR B2, works as data analyst, lives in Lisbon. Their life: I work on factory reports..\n\nTHE RULE TO PRACTISE: Two sentences joined with a comma — It's late. We'll finish tomorrow. Or: It's late, so we'll finish tomorrow.\nONE OF THEIR OLD MISTAKES: they wrote \"him, he shouted\"; better: \"him; he shouts\". Their sentence: \"The man upstairs is only one notch from him, he shouted at kids in the corridor.\"\nSETTING to use: a one-to-one with your manager\nAVOID — earlier situations for this (make the new one clearly different): noisy calls near your desk / client asks about the delay\n\nRules:\n- Build it around the same kind of moment as their old mistake, but new: other people, other details, other words.\n- A natural reply MUST use the structure of THE RULE. A reply that avoids it should feel clearly unnatural or incomplete.\n- Never name the rule, the grammar point or the mistake. Never show the right form: no example reply, and no sentence that uses the structure the way the learner should.\n- 2-3 short sentences in the second person (\"You…\"), at about their level. End it so that ONE reply of 1-2 sentences is clearly needed.\n- \"replyType\": the most natural way to respond here — \"say\" (speak to someone), \"message\" (write a short email or chat message) or \"feedback\" (comment on a draft or someone's work).\n- CHECK IT BEFORE THE LEARNER SEES IT. Write the fields in this order. \"draft\": your first version. \"nativeLine\": ONE reply a native speaker would really give there, using the structure. \"needsIt\": true only if a natural reply cannot avoid the structure; otherwise false. \"situation\": the final version the learner sees: the draft unchanged if needsIt is true, or a fixed situation that needs the structure if it is false. The learner never sees draft or nativeLine.\n- \"summary\": the new situation in under 8 words (e.g. \"client asks about the delayed order\"), so it can be avoided next time.\n\nJSON shape: {\"draft\":\"…\",\"nativeLine\":\"…\",\"needsIt\":true|false,\"situation\":\"…\",\"replyType\":\"say|message|feedback\",\"summary\":\"…\"}",
+   "check": "You check one short reply from an English learner for one grammar point. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN CHECK.\nTHE PATTERN: Sentence structure — a missing subject or verb, sentences joined only with commas, because...so / although...but, a topic put first and then repeated, the main point left to the end. \"Because it was late, so I left\" -> \"Because it was late, I left\"; \"why can't build both\" -> \"why can't we build both\"\nTHE RULE: Two sentences joined with a comma — It's late. We'll finish tomorrow. Or: It's late, so we'll finish tomorrow.\nTHEIR OLD MISTAKE: \"him, he shouted\" -> \"him; he shouts\"\nSITUATION: A teammate often has loud video calls near your desk. Write a short message to your manager.\nSTEP: hint\nREPLY TYPE: short written message (email or chat)\nREPLY: \"\"\"One teammate makes loud calls. I missed some information.\"\"\"\n\n\"result\": \"right\" if every place in the reply where this kind of mistake could happen is correct; \"same\" if it makes this kind of mistake again (breaks THE RULE); \"dodged\" ONLY if the reply has no place where this kind of mistake could happen, so the point was not tested (for example, it changes the sentence so the structure is never needed).\n- A place where this mistake could happen, done in ANY correct way, is \"right\", not \"dodged\". The correct way can look like nothing: a full stop between two sentences instead of a comma, a word left out that does not belong (no \"the\" for things in general, no \"about\" after discuss), one linking word instead of two.\n\"spot\": the learner's exact words where it went wrong or was avoided (empty if right). \"fixed\": those words, corrected (empty if right or dodged).\n\"rule\": if the result is \"same\", the rule it breaks, one of: topic_first, two_links, missing_part, comma_join, other; otherwise an empty string.\n\"others\": up to 3 OTHER real mistakes in the reply (not this grammar point), each {\"original\":\"…\",\"fixed\":\"…\"}; [] if none.\n\"feedback\": ONE short line on the structure. \"modelReply\": a natural 1-2 sentence reply to the situation that uses the structure correctly.\n\nJSON shape: {\"result\":\"right|same|dodged\",\"spot\":\"\",\"fixed\":\"\",\"rule\":\"\",\"others\":[{\"original\":\"\",\"fixed\":\"\"}],\"feedback\":\"\",\"modelReply\":\"\"}"
+  },
+  {
+   "it": {
+    "pat": {
+     "label": "articles",
+     "rule": "other",
+     "old": null
+    },
+    "setting": "a work meeting",
+    "sit": "Your team meets to plan next month.",
+    "stage": "nocue"
+   },
+   "who": {
+    "code": "B1",
+    "occupation": "",
+    "place": "",
+    "life": "",
+    "prev": []
+   },
+   "reply": "We need the new plan.",
+   "situation": "You write one short practice situation for an English learner. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN. The learner keeps making one kind of grammar mistake. Write ONE new situation where a good reply cannot avoid that structure, so they have to get it right on their own.\nLearner: CEFR B1.\n\nTHE STRUCTURE TO PRACTISE: the one their old mistake below gets wrong.\nSETTING to use: a work meeting\n\nRules:\n- Build it around the same kind of moment as their old mistake, but new: other people, other details, other words.\n- A natural reply MUST use the structure. A reply that avoids it should feel clearly unnatural or incomplete.\n- Never name the rule, the grammar point or the mistake. Never show the right form: no example reply, and no sentence that uses the structure the way the learner should.\n- 2-3 short sentences in the second person (\"You…\"), at about their level. End it so that ONE reply of 1-2 sentences is clearly needed.\n- \"replyType\": the most natural way to respond here — \"say\" (speak to someone), \"message\" (write a short email or chat message) or \"feedback\" (comment on a draft or someone's work).\n- CHECK IT BEFORE THE LEARNER SEES IT. Write the fields in this order. \"draft\": your first version. \"nativeLine\": ONE reply a native speaker would really give there, using the structure. \"needsIt\": true only if a natural reply cannot avoid the structure; otherwise false. \"situation\": the final version the learner sees: the draft unchanged if needsIt is true, or a fixed situation that needs the structure if it is false. The learner never sees draft or nativeLine.\n- \"summary\": the new situation in under 8 words (e.g. \"client asks about the delayed order\"), so it can be avoided next time.\n\nJSON shape: {\"draft\":\"…\",\"nativeLine\":\"…\",\"needsIt\":true|false,\"situation\":\"…\",\"replyType\":\"say|message|feedback\",\"summary\":\"…\"}",
+   "check": "You check one short reply from an English learner for one grammar point. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN CHECK.\nTHE PATTERN: Articles and determiners — a / an / the, this / these, some / any: missing, extra or wrong. \"discuss next plan\" -> \"discuss the next plan\"\nSITUATION: Your team meets to plan next month.\nSTEP: nocue\nREPLY TYPE: spoken reply\nREPLY: \"\"\"We need the new plan.\"\"\"\n\n\"result\": \"right\" if every place in the reply where this kind of mistake could happen is correct; \"same\" if it makes this kind of mistake again; \"dodged\" ONLY if the reply has no place where this kind of mistake could happen, so the point was not tested (for example, it changes the sentence so the structure is never needed).\n- A place where this mistake could happen, done in ANY correct way, is \"right\", not \"dodged\". The correct way can look like nothing: a full stop between two sentences instead of a comma, a word left out that does not belong (no \"the\" for things in general, no \"about\" after discuss), one linking word instead of two.\n\"spot\": the learner's exact words where it went wrong or was avoided (empty if right). \"fixed\": those words, corrected (empty if right or dodged).\n\"rule\": if the result is \"same\", the rule it breaks, one of: the_missing, a_missing, a_uncount, the_extra, a_the_swap, other; otherwise an empty string.\n\"others\": up to 3 OTHER real mistakes in the reply (not this grammar point), each {\"original\":\"…\",\"fixed\":\"…\"}; [] if none.\n\"feedback\": ONE short line on the structure. \"modelReply\": a natural 1-2 sentence reply to the situation that uses the structure correctly.\n\nJSON shape: {\"result\":\"right|same|dodged\",\"spot\":\"\",\"fixed\":\"\",\"rule\":\"\",\"others\":[{\"original\":\"\",\"fixed\":\"\"}],\"feedback\":\"\",\"modelReply\":\"\"}"
+  },
+  {
+   "it": {
+    "pat": {
+     "label": "tense",
+     "rule": "",
+     "old": {
+      "original": "I go yesterday",
+      "fixed": "I went yesterday"
+     }
+    },
+    "setting": "a call with a client or supplier",
+    "sit": "A supplier asks why you didn't reply.",
+    "stage": "bridge",
+    "replyType": "feedback"
+   },
+   "who": {
+    "code": "C1",
+    "occupation": "  nurse ",
+    "place": " ",
+    "life": "",
+    "prev": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ]
+   },
+   "reply": "I was ill, sorry.",
+   "situation": "You write one short practice situation for an English learner. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN. The learner keeps making one kind of grammar mistake. Write ONE new situation where a good reply cannot avoid that structure, so they have to get it right on their own.\nLearner: CEFR C1, works as nurse.\n\nTHE STRUCTURE TO PRACTISE: the one their old mistake below gets wrong.\nONE OF THEIR OLD MISTAKES: they wrote \"I go yesterday\"; better: \"I went yesterday\".\nSETTING to use: a call with a client or supplier\nAVOID — earlier situations for this (make the new one clearly different): b / c / d\n\nRules:\n- Build it around the same kind of moment as their old mistake, but new: other people, other details, other words.\n- A natural reply MUST use the structure. A reply that avoids it should feel clearly unnatural or incomplete.\n- Never name the rule, the grammar point or the mistake. Never show the right form: no example reply, and no sentence that uses the structure the way the learner should.\n- 2-3 short sentences in the second person (\"You…\"), at about their level. End it so that ONE reply of 1-2 sentences is clearly needed.\n- \"replyType\": the most natural way to respond here — \"say\" (speak to someone), \"message\" (write a short email or chat message) or \"feedback\" (comment on a draft or someone's work).\n- CHECK IT BEFORE THE LEARNER SEES IT. Write the fields in this order. \"draft\": your first version. \"nativeLine\": ONE reply a native speaker would really give there, using the structure. \"needsIt\": true only if a natural reply cannot avoid the structure; otherwise false. \"situation\": the final version the learner sees: the draft unchanged if needsIt is true, or a fixed situation that needs the structure if it is false. The learner never sees draft or nativeLine.\n- \"summary\": the new situation in under 8 words (e.g. \"client asks about the delayed order\"), so it can be avoided next time.\n\nJSON shape: {\"draft\":\"…\",\"nativeLine\":\"…\",\"needsIt\":true|false,\"situation\":\"…\",\"replyType\":\"say|message|feedback\",\"summary\":\"…\"}",
+   "check": "You check one short reply from an English learner for one grammar point. Reply with ONLY a JSON object.\n\nSPOT IT — PATTERN CHECK.\nTHE PATTERN: Verb tense — past, present, future, perfect, continuous. \"Yesterday I go to the office\" -> \"Yesterday I went to the office\"\nTHEIR OLD MISTAKE: \"I go yesterday\" -> \"I went yesterday\"\nSITUATION: A supplier asks why you didn't reply.\nSTEP: bridge\nREPLY TYPE: written feedback on a draft\nREPLY: \"\"\"I was ill, sorry.\"\"\"\n\n\"result\": \"right\" if every place in the reply where this kind of mistake could happen is correct; \"same\" if it makes this kind of mistake again; \"dodged\" ONLY if the reply has no place where this kind of mistake could happen, so the point was not tested (for example, it changes the sentence so the structure is never needed).\n- A place where this mistake could happen, done in ANY correct way, is \"right\", not \"dodged\". The correct way can look like nothing: a full stop between two sentences instead of a comma, a word left out that does not belong (no \"the\" for things in general, no \"about\" after discuss), one linking word instead of two.\n\"spot\": the learner's exact words where it went wrong or was avoided (empty if right). \"fixed\": those words, corrected (empty if right or dodged).\n\"rule\": if the result is \"same\", the rule it breaks, one of: past_finished, perfect_now, present_habit, one_time, future, other; otherwise an empty string.\n\"others\": up to 3 OTHER real mistakes in the reply (not this grammar point), each {\"original\":\"…\",\"fixed\":\"…\"}; [] if none.\n\"feedback\": ONE short line on the structure. \"modelReply\": a natural 1-2 sentence reply to the situation that uses the structure correctly.\n\nJSON shape: {\"result\":\"right|same|dodged\",\"spot\":\"\",\"fixed\":\"\",\"rule\":\"\",\"others\":[{\"original\":\"\",\"fixed\":\"\"}],\"feedback\":\"\",\"modelReply\":\"\"}"
+  }
+ ]
+}
