@@ -10,6 +10,8 @@ const GOOD="sk-or-test-good";
 
 /* ---- the fake AI services ---- */
 const SEEN=[];   /* every request body, newest last */
+/* v46: after a practice, SS sends a separate mistake-check request, so tests pick a request by its content, not by being last */
+const isMC=b=>/You check an English learner's own words for research/.test(JSON.stringify(b.messages||[]));
 function reply(content,finish){ return {id:"x",choices:[{index:0,message:{role:"assistant",content:content},finish_reason:finish||"stop"}]}; }
 function answer(body,host){
   const msgs=body.messages||[], last=String((msgs[msgs.length-1]||{}).content||""), all=msgs.map(m=>String(m.content)).join("\n");
@@ -125,11 +127,15 @@ async function fakeAI(route){
 
   await section("Check my story and save it as a card", async()=>{
     await p.fill('#ownseed','Yesterday the plumber came. He looked at the sink and he fix it in ten minutes.');
+    const n0=SEEN.length;
     await p.click('#btn-own-check'); await p.waitForTimeout(600);
-    const last=SEEN[SEEN.length-1];
+    const last=SEEN.slice(n0).filter(b=>!isMC(b)).pop()||{};
     ok("the request asked for JSON only (response_format)", last.response_format && last.response_format.type==="json_object");
     ok("…sent the teacher prompt with the story in it", /warm, precise English teacher/.test(JSON.stringify(last.messages)) && /he fix it/.test(JSON.stringify(last.messages)));
     ok("the correction from the AI shows: 'he fixed'", /he fixed/.test(await p.textContent('#story-out')));
+    for(let i=0;i<20 && !SEEN.slice(n0).some(isMC);i++) await p.waitForTimeout(100);
+    const mc=SEEN.slice(n0).filter(isMC);
+    ok("the mistake check (v46) goes once to your own service, as plain text with the story in it", mc.length===1 && mc[0].__host==="openrouter.ai" && !mc[0].response_format && /he fix it/.test(JSON.stringify(mc[0].messages)));
     await p.click('#story-out .btn:has-text("Save as a card")'); await p.waitForTimeout(500);
     ok("it saves: 'It's under Cards'", /It's under Cards/.test(await p.textContent('#story-out')));
     ok("…and doesn't say 'this device only' (the browser database counts as saved)", !/this device only/.test(await p.textContent('#story-out')));
@@ -196,7 +202,7 @@ async function fakeAI(route){
     const n0=SEEN.length;
     await p.fill('#ownseed','Last week he fix my bike in the park.');
     await p.click('#btn-own-check'); await p.waitForTimeout(800);
-    const tries=SEEN.slice(n0);
+    const tries=SEEN.slice(n0).filter(b=>!isMC(b));
     ok("when the service refuses JSON mode, SS asks once more without it", tries.length===2 && !!tries[0].response_format && !tries[1].response_format);
     ok("…and reads the JSON even inside a code fence", /he fixed/.test(await p.textContent('#story-out')));
   });

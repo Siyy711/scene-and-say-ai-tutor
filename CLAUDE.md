@@ -20,6 +20,7 @@ Many people who change SS have no coding background. **The goal is to understand
   - `db`: private cloud storage per viewer (`data/users/<id>/store/...`).
   - `user`: the viewer's account id, to find that private path.
   - `downloads`: saving the Back up file (the viewer confirms each save).
+- Since v44, every practice is kept in a practice history (`history/<date>`). Since v46, a background **mistake check** (one extra AI request per practice) marks the mistakes in the learner's own words; the **Patterns** tab (v49) and "Your pattern" in Spot it (v53) build on it. A copy can switch the check off with `var MC_ON=false;` in the app (then there is no Patterns tab and no extra request).
 - When `window.claude` is missing, `ownRuntime()` fills the same doors: the learner's own AI service (OpenAI-format `chat/completions`) and the browser's own database (IndexedDB). Opened as a `file://` page, the browser database may not work; serve it over http, as the tests do.
 
 ## Repo layout
@@ -40,7 +41,7 @@ cd tests && ./run-all.sh
 
 - First time on a new computer: `cd tests && npm install && npx playwright install chromium`.
 - In a Claude cloud session, Playwright is preinstalled: `NODE_PATH=$(npm root -g) ./run-all.sh`.
-- **Expected result at v43: 38 files, TOTAL PASS: 1206.** Any FAIL means stop and fix before going on.
+- **Expected result at v56: 49 files, TOTAL PASS: 1795.** Any FAIL means stop and fix before going on.
 - `run-all.sh` ends with a docs check (`tests/check_docs.py`): every line that names the current version must agree, and the run must match the expected result above. "DOCS FAIL" counts as a FAIL. So the expected result lives only here; other docs point to it.
 - Test rules (details in `tests/README.md`): tests only get stricter; a new test must fail on the previous version first; the stand-in must behave like the real platform (it freezes stored data); find items by content, not position.
 - The tests use a fake Claude. They can't judge the quality of real Claude replies. When a prompt to Claude changes, give the person a short "Try this first" list to check by hand.

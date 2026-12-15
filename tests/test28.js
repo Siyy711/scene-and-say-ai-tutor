@@ -144,11 +144,12 @@ DB[P+"sets/s1"]={createdAt:NOW-D,updatedAt:NOW-D,words:["for","since"],kind:"pre
   await section("Phone: the header fits", async()=>{
     const p=await open(390,844);
     const tops=await p.$$eval('.navbtn',ns=>ns.map(n=>Math.round(n.getBoundingClientRect().top)));
-    ok("the four tabs share one row ("+tops.join(", ")+")", tops.length===4 && tops.every(t=>Math.abs(t-tops[0])<=2));
+    /* v49: five tabs (Patterns joined); a stricter count than the four before */
+    ok("the five tabs share one row ("+tops.join(", ")+")", tops.length===5 && tops.every(t=>Math.abs(t-tops[0])<=2));
     const fit=await p.$$eval('.top-in > *',ns=>ns.every(n=>{ const r=n.getBoundingClientRect(); return r.left>=0 && r.right<=window.innerWidth+0.5; }));
     ok("logo, profile and tabs all fit inside the screen", fit);
     /* protects behaviour that must not change: no page scrolls sideways */
-    for(const tab of ['practice','words','cards','compare']){
+    for(const tab of ['practice','words','cards','compare','patterns']){
       await p.click('#nav-'+tab); await p.waitForTimeout(250);
       ok(tab+": no sideways scroll on a phone", !(await p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)));
     }

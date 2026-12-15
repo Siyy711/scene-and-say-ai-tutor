@@ -4,6 +4,7 @@ tests/preview-mock*.html
 tests/preview-own*.html
 tests/test-shot.png
 tests/*.png
+tests/.font-cache/
 
 # System files
 .DS_Store
